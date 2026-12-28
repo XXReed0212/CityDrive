@@ -7,6 +7,22 @@ const vehicles = [
   ['Small Car', 45], ['Sedan', 60], ['SUV', 85], ['Luxury Car', 120], ['Van', 100]
 ];
 
+// Service fees apply once to the whole booking.
+const services = [['GPS Navigation', 10], ['Child Seat', 8], ['Insurance', 15]];
+
+// Keep rental and service totals separate so extras cannot trigger a discount.
+function quote(quantities, days, choices) {
+  const rents = vehicles.map(([, rate], i) => quantities[i] * rate * days);
+  const fees = services.map(([, fee], i) => choices[i] * fee);
+  const vehicleTotal = rents.reduce((sum, cost) => sum + cost, 0);
+  const serviceTotal = fees.reduce((sum, cost) => sum + cost, 0);
+
+  // The threshold includes a rental of exactly $300.
+  const discount = vehicleTotal >= 300 ? 30 : 0;
+  const amountDue = vehicleTotal + serviceTotal - discount;
+  return { rents, fees, vehicleTotal, serviceTotal, discount, amountDue };
+}
+
 // Ask again if an entry is blank, fractional, negative or outside the allowed range.
 async function readCount(lines, prompt, minimum = 0, maximum = 999999) {
   while (true) {
@@ -29,11 +45,18 @@ async function book(lines) {
   }
   const days = await readCount(lines, 'Rental days: ', 1);
 
-  // Multiply each daily rate by the requested count and the number of days.
-  const rents = vehicles.map(([, rate], i) => quantities[i] * rate * days);
-  const vehicleTotal = rents.reduce((sum, cost) => sum + cost, 0);
-  console.log(`Vehicle rental total: $${vehicleTotal}`);
+  // Only 0 and 1 are valid service selections.
+  const choices = [];
+  for (const [name] of services) {
+    choices.push(await readCount(lines, `${name} (1=yes, 0=no): `, 0, 1));
+  }
+
+  // Display the quote before taking payment.
+  const bill = quote(quantities, days, choices);
+  console.log(bill);
 }
+
+module.exports = { quote };
 
 // Close the input stream even if the customer ends the session early.
 if (require.main === module) {
